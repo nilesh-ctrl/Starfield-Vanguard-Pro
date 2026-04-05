@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Starfield Vanguard - Elite Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&display=swap');
+        
+        :root {
+            --sat: env(safe-area-inset-top);
+            --sar: env(safe-area-inset-right);
+            --sab: env(safe-area-inset-bottom);
+            --sal: env(safe-area-inset-left);
+        }
+
+        body { 
+            margin: 0; 
+            background-color: #010103; 
+            color: #fff; 
+            font-family: 'Orbitron', sans-serif; 
+            overflow: hidden; 
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        #game-container { 
+            position: relative; 
+            width: 100vw; 
+            height: 100vh; 
+            height: -webkit-fill-available;
+            cursor: crosshair; 
+        }
+
+        canvas { display: block; filter: contrast(1.1) brightness(1.2); }
+
+        .ui-overlay { 
+            position: absolute; 
+            inset: 0; 
+            pointer-events: none; 
+            z-index: 10; 
+            padding: calc(15px + var(--sat)) calc(15px + var(--sar)) calc(10px + var(--sab)) calc(15px + var(--sal));
+            display: flex; 
+            flex-direction: column; 
+            justify-content: space-between; 
+        }
+
+        .stat-box { 
+            background: rgba(5, 5, 15, 0.85); 
+            border-left: 3px solid #3b82f6;
+            padding: 8px 14px; 
+            border-radius: 2px 8px 8px 2px; 
+            backdrop-filter: blur(12px); 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            margin-bottom: 8px;
+        }
+
+        .health-bar { 
+            width: 120px; 
+            height: 4px; 
+            background: rgba(255,255,255,0.05); 
+            border-radius: 2px; 
+            overflow: hidden; 
+            margin-top: 6px;
+        }
+
+        #health-fill { height: 100%; width: 100%; background: #ff2e2e; transition: width 0.3s cubic-bezier(0.17, 0.67, 0.83, 0.67); box-shadow: 0 0 10px #ff2e2e; }
+        #xp-fill { height: 100%; width: 0%; background: #2efff3; transition: width 0.5s ease-out; box-shadow: 0 0 10px #2efff3; }
+        #nitro-fill { height: 100%; width: 100%; background: #facc15; transition: width 0.1s linear; box-shadow: 0 0 15px #facc15; }
+
+        .menu { 
+            position: absolute; 
+            inset: 0; 
+            background: radial-gradient(circle at center, rgba(15,30,80,0.9) 0%, rgba(1,1,3,1) 100%); 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+            z-index: 100; 
+            pointer-events: all;
+            padding: 20px;
+        }
+
+        .game-title { 
+            font-size: clamp(3rem, 12vw, 6rem); 
+            font-weight: 900; 
+            text-align: center;
+            letter-spacing: -3px; 
+            text-transform: uppercase; 
+            color: #fff;
+            text-shadow: 0 0 30px rgba(59, 130, 246, 0.8);
+        }
+
+        .btn-launch { 
+            background: #fff; 
+            color: #000; 
+            padding: 20px 50px; 
+            border-radius: 4px; 
+            font-weight: 900; 
+            letter-spacing: 4px; 
+            border: none;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        .btn-launch:active { transform: scale(0.95); opacity: 0.8; }
+        
+        #diff-warning {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ff3e3e;
+            font-weight: 900;
+            font-size: 1.5rem;
+            letter-spacing: 0.5em;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 5;
+            text-shadow: 0 0 20px #ff3e3e;
+        }
+        
+        .warning-animate {
+            animation: warningPop 2s forwards;
+        }
+
+        @keyframes warningPop {
+            0% { opacity: 0; transform: translate(-50%, -40%) scale(0.8); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -60%) scale(1.2); }
+        }
+
+        .music-toggle {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            pointer-events: all;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .nitro-hint {
+            position: absolute;
+            bottom: 30px;
+            width: 100%;
+            text-align: center;
+            font-size: 10px;
+            color: rgba(250, 204, 21, 0.6);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            pointer-events: none;
+            animation: pulseHint 2s infinite;
+        }
+        
+        @keyframes pulseHint { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.8; } }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="diff-warning">THREAT LEVEL INCREASED</div>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div class="ui-overlay">
+        <div class="flex justify-between items-start">
+            <div class="flex gap-4">
+                <div class="stat-box">
+                    <div class="text-[8px] text-blue-400 uppercase font-bold tracking-[0.2em]">Score</div>
+                    <div id="score-val" class="text-xl md:text-3xl font-black">0</div>
+                </div>
+                <div class="stat-box !border-cyan-400">
+                    <div class="text-[8px] text-cyan-400 uppercase font-bold tracking-[0.2em]">LVL</div>
+                    <div id="lvl-val" class="text-xl md:text-3xl font-black leading-tight">1</div>
+                    <div class="health-bar !w-16 md:!w-24"><div id="xp-fill"></div></div>
+                </div>
+            </div>
+            <div class="flex flex-col items-end gap-2">
+                <div class="stat-box !border-red-500 flex flex-col items-end">
+                    <div class="text-[8px] text-red-500 uppercase font-bold tracking-[0.2em]">Shields</div>
+                    <div id="health-pct" class="text-sm md:text-xl font-bold">100%</div>
+                    <div class="health-bar"><div id="health-fill"></div></div>
+                </div>
+                <div class="stat-box !border-yellow-400 flex flex-col items-end">
+                    <div class="text-[8px] text-yellow-400 uppercase font-bold tracking-[0.2em]">Nitro</div>
+                    <div class="health-bar"><div id="nitro-fill"></div></div>
+                </div>
+                <div id="intensity-tag" class="text-[10px] font-black text-white/40 tracking-widest uppercase">Intensity: 1.0x</div>
+            </div>
+        </div>
+        <div class="nitro-hint">Double Tap to Boost</div>
+    </div>
+
+    <button id="music-btn" class="music-toggle" title="Toggle Music">
+        <svg id="music-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+    </button>
+
+    <div id="overlay" class="menu">
+        <h1 class="game-title">VANGUARD</h1>
+        <p class="text-blue-400 tracking-[0.8em] text-[10px] mb-12 uppercase text-center opacity-70">Sector Clear Protocol</p>
+        
+        <div id="mission-log" class="hidden text-center mb-10">
+            <div class="text-blue-500 text-[10px] uppercase tracking-[0.4em] mb-2">System Reboot Required</div>
+            <div class="text-5xl font-black text-white" id="final-score">0</div>
+        </div>
+
+        <button id="start-btn" class="btn-launch">ENGAGE</button>
+<p class="mt-4 text-[9px] opacity-40 uppercase tracking-widest">Audio: Original Procedural Synthwave</p>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score-val');
+    const lvlEl = document.getElementById('lvl-val');
+    const healthFill = document.getElementById('health-fill');
+    const xpFill = document.getElementById('xp-fill');
+    const nitroFill = document.getElementById('nitro-fill');
+    const healthPct = document.getElementById('health-pct');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('start-btn');
+    const finalScore = document.getElementById('final-score');
+    const missionLog = document.getElementById('mission-log');
+    const diffWarning = document.getElementById('diff-warning');
+    const intensityTag = document.getElementById('intensity-tag');
+    const musicBtn = document.getElementById('music-btn');
+
+    const CONFIG = {
+        PLAYER_SPEED: 8,
+        BULLET_SPEED: 24,
+        LEVEL_UP_BASE: 1000,
+        TOUCH_OFFSET_Y: 95,
+        DIFFICULTY_GROWTH: 0.00015,
+        COLORS: {
+            player: '#3b82f6',
+            bullet: '#60a5fa',
+            enemy: '#ff3e3e',
+            scout: '#a855f7',
+            tank: '#facc15',
+            xp: '#2efff3',
+            nitro: '#facc15'
+        }
+    };
+
+    let state = {
+        active: false,
+        score: 0,
+        lvl: 1,
+        xp: 0,
+        frameCount: 0,
+        shake: 0,
+        chromatic: 0,
+        difficulty: 1.0,
+        lastDifficultyMilestone: 1.0,
+        warp: 0,
+        audioStarted: false,
+        musicEnabled: true,
+        lastTapTime: 0
+    };
+
+    let player = {
+        x: 0, y: 0, radius: 20, health: 100, 
+        weaponLvl: 1, cooldown: 0,
+        targetX: 0, targetY: 0, isTouch: false,
+        tilt: 0,
+        nitro: 100,
+        isBoosting: false
+    };
+
+    let entities = { bullets: [], enemies: [], particles: [], xpOrbs: [], stars: [] };
+
+    // --- AUDIO ENGINE ---
+    let audioCtx, masterGain;
+    const notes = {
+        'C4': 261.63, 'Db4': 277.18, 'D4': 293.66, 'Eb4': 311.13, 'E4': 329.63, 'F4': 349.23, 'Gb4': 369.99, 'G4': 392.00, 'Ab4': 415.30, 'A4': 440.00, 'Bb4': 466.16, 'B4': 493.88,
+        'C5': 523.25, 'Db5': 554.37, 'D5': 587.33, 'Eb5': 622.25, 'E5': 659.25, 'F5': 698.46, 'Gb5': 739.99, 'G5': 783.99, 'Ab5': 830.61, 'A5': 880.00, 'Bb5': 932.33, 'B5': 987.77,
+        'C3': 130.81, 'Bb2': 116.54, 'Ab2': 103.83, 'Eb3': 155.56, 'F3': 174.61
+    };
+
+        const melodySequence = [
+    'E5','D5','E5','G5',
+    'E5','D5','B4','D5',
+    'E5','D5','E5','G5',
+    'A5','G5','E5','D5'
+];
+    function initAudio() {
+        if (state.audioStarted) return;
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        masterGain.connect(audioCtx.destination);
+        masterGain.gain.value = 0.35;
+        state.audioStarted = true;
+        playSequence();
+    }
+
+    function playTone(freq, time, duration, type = 'sawtooth', volume = 0.1) {
+        if (!state.musicEnabled) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, time);
+        g.gain.setValueAtTime(volume, time);
+        g.gain.exponentialRampToValueAtTime(0.001, time + duration);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(time);
+        osc.stop(time + duration);
+    }
+
+    let beatCount = 0;
+    function playSequence() {
+        const tempo = 108;
+        const secondsPerBeat = 60 / tempo / 2; 
+        const startTime = audioCtx.currentTime + 0.1;
+
+        function scheduler() {
+            while (nextNoteTime < audioCtx.currentTime + 0.1) {
+                if (beatCount % 2 === 0) {
+                    const bassNote = bassSequence[(beatCount / 2) % bassSequence.length];
+                    playTone(notes[bassNote], nextNoteTime, 0.4, 'square', 0.1);
+                }
+                const melodyNote = melodySequence[beatCount % melodySequence.length];
+                if (melodyNote) {
+                    playTone(notes[melodyNote], nextNoteTime, 0.6, 'sawtooth', 0.08);
+                    playTone(notes[melodyNote] * 1.005, nextNoteTime, 0.6, 'sawtooth', 0.04);
+                }
+                nextNoteTime += secondsPerBeat;
+                beatCount++;
+            }
+            setTimeout(scheduler, 25);
+        }
+        let nextNoteTime = startTime;
+        scheduler();
+    }
+
+    musicBtn.addEventListener('click', () => {
+        state.musicEnabled = !state.musicEnabled;
+        musicBtn.style.opacity = state.musicEnabled ? '1' : '0.3';
+    });
+
+    // --- GAME ENGINE ---
+
+    function init() {
+        resize();
+        createStars();
+        window.addEventListener('resize', () => { resize(); createStars(); });
+        
+        const handleStart = (e) => {
+            if (!state.active) return;
+            player.isTouch = true;
+            
+            // Double Tap Logic
+            const now = Date.now();
+            if (now - state.lastTapTime < 300 && player.nitro > 10) {
+                player.isBoosting = true;
+                triggerEffect(5, 5);
+            }
+            state.lastTapTime = now;
+
+            updateTarget(e.touches ? e.touches[0] : e);
+        };
+
+        canvas.addEventListener('mousedown', handleStart);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(e); }, { passive: false });
+        canvas.addEventListener('mousemove', (e) => { if(player.isTouch) updateTarget(e); });
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); updateTarget(e.touches[0]); }, { passive: false });
+        
+        const handleEnd = () => {
+            player.isTouch = false;
+            player.isBoosting = false; // Stop boost on release
+        };
+        window.addEventListener('mouseup', handleEnd);
+        window.addEventListener('touchend', handleEnd);
+
+        startBtn.addEventListener('click', () => {
+            initAudio();
+            startGame();
+        });
+        requestAnimationFrame(loop);
+    }
+
+    function updateTarget(touch) {
+        player.targetX = touch.clientX;
+        player.targetY = touch.clientY - CONFIG.TOUCH_OFFSET_Y;
+    }
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+
+    function createStars() {
+        entities.stars = Array.from({length: 150}, () => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            z: Math.random() * 3 + 1,
+            o: Math.random() * 0.5 + 0.2
+        }));
+    }
+
+    function startGame() {
+        state.active = true;
+        state.score = 0;
+        state.lvl = 1;
+        state.xp = 0;
+        state.difficulty = 1.0;
+        state.lastDifficultyMilestone = 1.0;
+        state.frameCount = 0;
+        state.warp = 0;
+        player.health = 100;
+        player.nitro = 100;
+        player.isBoosting = false;
+        player.weaponLvl = 1;
+        player.x = canvas.width / 2;
+        player.y = canvas.height * 0.8;
+        entities.enemies = [];
+        entities.bullets = [];
+        entities.particles = [];
+        entities.xpOrbs = [];
+        overlay.classList.add('hidden');
+        missionLog.classList.add('hidden');
+        updateUI();
+    }
+
+    function triggerEffect(shake, chromatic) {
+        state.shake = shake;
+        state.chromatic = chromatic;
+    }
+
+    function update() {
+        if (!state.active) {
+            updateStars(0.5);
+            return;
+        }
+
+        state.frameCount++;
+        state.difficulty += CONFIG.DIFFICULTY_GROWTH;
+        
+        if (state.difficulty >= state.lastDifficultyMilestone + 0.5) {
+            state.lastDifficultyMilestone = Math.floor(state.difficulty * 2) / 2;
+            showDifficultyWarning();
+        }
+        
+        if (state.shake > 0) state.shake *= 0.85;
+        if (state.chromatic > 0) state.chromatic *= 0.9;
+        
+        // Boost Logic
+        if (player.isBoosting && player.nitro > 0) {
+            player.nitro -= 0.8;
+            state.warp = Math.min(state.warp + 0.1, 1.5);
+            triggerEffect(2, 2); // Constant rumble
+            if (player.nitro <= 0) player.isBoosting = false;
+        } else {
+            player.nitro = Math.min(100, player.nitro + 0.2); // Regen
+            state.warp *= 0.95;
+        }
+
+        if (player.isTouch) {
+            const boostMult = player.isBoosting ? 1.5 : 1.0;
+            const dx = (player.targetX - player.x);
+            player.tilt = dx * 0.05;
+            player.x += dx * 0.15 * boostMult;
+            player.y += (player.targetY - player.y) * 0.15 * boostMult;
+        }
+        
+        player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+        player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+
+        if (player.isTouch && player.cooldown-- <= 0) fireWeapon();
+
+        updateEntities();
+        updateStars(state.difficulty * (2 + state.warp * 10));
+        checkCollisions();
+        
+        if (player.health <= 0) endGame();
+        if (state.frameCount % 5 === 0) updateUI(); // Throttle UI updates slightly
+    }
+
+    function showDifficultyWarning() {
+        diffWarning.classList.remove('warning-animate');
+        void diffWarning.offsetWidth; 
+        diffWarning.classList.add('warning-animate');
+        triggerEffect(10, 15);
+        if (state.audioStarted && state.musicEnabled) {
+            playTone(880, audioCtx.currentTime, 0.1, 'sine', 0.05);
+        }
+    }
+
+    function fireWeapon() {
+        const count = Math.min(player.weaponLvl, 10);
+        // Boost dramatically increases fire rate
+        player.cooldown = player.isBoosting ? 3 : 6;
+        
+        const spread = count > 1 ? 0.45 : 0;
+        for(let i=0; i < count; i++) {
+            const angle = count > 1 ? (i / (count - 1) - 0.5) * spread : 0;
+            entities.bullets.push({
+                x: player.x, y: player.y - 15,
+                vx: Math.sin(angle) * CONFIG.BULLET_SPEED,
+                vy: -Math.cos(angle) * CONFIG.BULLET_SPEED,
+                life: 1
+            });
+        }
+    }
+
+    function spawnEnemy() {
+        const rand = Math.random();
+        let type = 'grunt';
+        const tankChance = 0.05 + (state.difficulty * 0.02);
+        const scoutChance = 0.15 + (state.difficulty * 0.01);
+
+        if (rand < tankChance) type = 'tank';
+        else if (rand < tankChance + scoutChance) type = 'scout';
+
+        const speedBase = type === 'scout' ? 5.5 : (type === 'tank' ? 1.4 : 2.8);
+        const hpBase = type === 'tank' ? 15 : (type === 'scout' ? 1 : 3);
+
+        // AGGRESSIVE SCALING LOGIC
+        // HP grows with a multiplier now, making late-game enemies much tougher
+        const hpScaled = Math.floor(hpBase * (0.7 + state.difficulty * 0.4) + (state.difficulty * 2));
+        
+        // Speed grows faster to close the gap
+        const speedScaled = speedBase * (0.6 + state.difficulty * 0.35);
+
+        entities.enemies.push({
+            x: Math.random() * (canvas.width - 70) + 35,
+            y: -80,
+            type: type,
+            hp: hpScaled,
+            speed: speedScaled,
+            radius: type === 'tank' ? 38 : (type === 'scout' ? 16 : 24),
+            color: CONFIG.COLORS[type === 'grunt' ? 'enemy' : type],
+            rot: Math.random() * Math.PI,
+            rotV: (Math.random() - 0.5) * 0.15,
+            pulse: 0
+        });
+    }
+
+    function updateEntities() {
+        const spawnInterval = Math.max(8, Math.floor(45 / state.difficulty));
+        if (state.frameCount % spawnInterval === 0) spawnEnemy();
+
+        entities.bullets = entities.bullets.filter(b => {
+            b.x += b.vx; b.y += b.vy;
+            return b.y > -50;
+        });
+
+        entities.enemies.forEach((e, i) => {
+            e.y += e.speed;
+            e.rot += e.rotV;
+            e.pulse += 0.1;
+            if (e.type === 'scout') e.x += Math.sin(e.pulse) * (4 * state.difficulty * 0.5);
+            if (e.y > canvas.height + 150) entities.enemies.splice(i, 1);
+        });
+
+        entities.xpOrbs.forEach((orb, i) => {
+            const d = Math.hypot(player.x - orb.x, player.y - orb.y);
+            const suction = player.isBoosting ? 0.3 : 0.18; // Stronger magnet during boost
+            if (d < 350) { 
+                orb.x += (player.x - orb.x) * suction;
+                orb.y += (player.y - orb.y) * suction;
+            } else { orb.y += 3; }
+            if (d < 35) { gainXP(orb.val); entities.xpOrbs.splice(i, 1); }
+        });
+
+        entities.particles = entities.particles.filter(p => {
+            p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+            return p.life > 0;
+        });
+    }
+
+    function checkCollisions() {
+        entities.enemies.forEach((e, ei) => {
+            const d = Math.hypot(player.x - e.x, player.y - e.y);
+            if (d < player.radius + e.radius) {
+                // Boost Ramming: Take less damage, deal massive damage
+                if (player.isBoosting) {
+                     e.hp -= 20; // Massive damage to enemy
+                     player.health -= 5; // Reduced recoil damage
+                     createExplosion(e.x, e.y, '#facc15', 10, 10, 0.05); // Impact spark
+                } else {
+                    player.health -= 25; 
+                    triggerEffect(20, 30);
+                }
+                
+                if (e.hp <= 0) {
+                     destroyEnemy(e, ei, true);
+                } else if (!player.isBoosting) {
+                     destroyEnemy(e, ei, false); // Standard crash destroys enemy immediately if not boosting
+                }
+                updateUI();
+                if (state.audioStarted && state.musicEnabled) playTone(110, audioCtx.currentTime, 0.2, 'sawtooth', 0.2);
+            }
+
+            entities.bullets.forEach((b, bi) => {
+                const bd = Math.hypot(b.x - e.x, b.y - e.y);
+                if (bd < e.radius + 15) {
+                    e.hp--;
+                    entities.bullets.splice(bi, 1);
+                    createExplosion(b.x, b.y, '#fff', 2, 3, 0.15);
+                    if (e.hp <= 0) {
+                        state.score += Math.floor((e.type === 'tank' ? 1500 : 300) * state.difficulty);
+                        destroyEnemy(e, ei, true);
+                        updateUI();
+                    }
+                }
+            });
+        });
+    }
+
+    function destroyEnemy(e, index, dropXP) {
+        createExplosion(e.x, e.y, e.color, 18, 10, 0.025);
+        if (dropXP) entities.xpOrbs.push({x: e.x, y: e.y, val: e.type === 'tank' ? 600 : 150});
+        entities.enemies.splice(index, 1);
+    }
+
+    function gainXP(amt) {
+        state.xp += amt;
+        const req = state.lvl * CONFIG.LEVEL_UP_BASE;
+        if (state.xp >= req) {
+            state.lvl++;
+            state.xp = 0;
+            player.weaponLvl++;
+            state.warp = 1;
+            player.health = Math.min(100, player.health + 20);
+            player.nitro = 100; // Refill nitro on level up
+            triggerEffect(15, 10);
+            if (state.audioStarted && state.musicEnabled) playTone(notes['C5'], audioCtx.currentTime, 0.3, 'sine', 0.15);
+        }
+        updateUI();
+    }
+
+    function updateStars(spd) {
+        entities.stars.forEach(s => {
+            s.y += s.z * spd;
+            if (s.y > canvas.height) { s.y = -20; s.x = Math.random() * canvas.width; }
+        });
+    }
+
+    function createExplosion(x, y, color, count, power, decay) {
+        for(let i=0; i<count; i++){
+            const ang = Math.random() * Math.PI * 2;
+            const p = Math.random() * power;
+            entities.particles.push({
+                x, y, vx: Math.cos(ang) * p, vy: Math.sin(ang) * p,
+                life: 1, decay: decay + Math.random() * 0.025,
+                color, r: Math.random() * 5 + 1
+            });
+        }
+    }
+
+    function updateUI() {
+        scoreEl.innerText = state.score.toLocaleString();
+        lvlEl.innerText = state.lvl;
+        healthPct.innerText = Math.max(0, Math.ceil(player.health)) + '%';
+        healthFill.style.width = player.health + '%';
+        nitroFill.style.width = player.nitro + '%';
+        xpFill.style.width = (state.xp / (state.lvl * CONFIG.LEVEL_UP_BASE)) * 100 + '%';
+        intensityTag.innerText = `Intensity: ${state.difficulty.toFixed(1)}x`;
+    }
+
+    function endGame() {
+        state.active = false;
+        overlay.classList.remove('hidden');
+        missionLog.classList.remove('hidden');
+        finalScore.innerText = state.score.toLocaleString();
+    }
+
+    function draw() {
+        ctx.fillStyle = '#010103';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        if(state.shake > 0) ctx.translate((Math.random()-0.5)*state.shake, (Math.random()-0.5)*state.shake);
+        
+        entities.stars.forEach(s => {
+            const len = 1 + state.warp * 25;
+            ctx.strokeStyle = `rgba(255,255,255,${s.o})`;
+            ctx.lineWidth = s.z/2;
+            ctx.beginPath();
+            ctx.moveTo(s.x, s.y);
+            ctx.lineTo(s.x, s.y + len);
+            ctx.stroke();
+        });
+
+        entities.xpOrbs.forEach(o => {
+            const pulse = Math.sin(state.frameCount * 0.12) * 2.5;
+            ctx.fillStyle = CONFIG.COLORS.xp;
+            ctx.shadowBlur = 15; ctx.shadowColor = CONFIG.COLORS.xp;
+            ctx.beginPath(); ctx.arc(o.x, o.y, 4.5 + pulse, 0, Math.PI*2); ctx.fill();
+        });
+        ctx.shadowBlur = 0;
+
+        entities.bullets.forEach(b => {
+            // Hotter bullets during boost
+            const color = player.isBoosting ? '#fbbf24' : '#fff';
+            const height = player.isBoosting ? 45 : 35;
+            
+            const grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + height);
+            grad.addColorStop(0, color);
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.fillRect(b.x-2, b.y, 4, height);
+        });
+
+        entities.enemies.forEach(e => {
+            ctx.save();
+            ctx.translate(e.x, e.y);
+            ctx.rotate(e.rot);
+            ctx.shadowBlur = 15; ctx.shadowColor = e.color;
+            ctx.strokeStyle = e.color;
+            ctx.lineWidth = 3;
+            
+            if (e.type === 'tank') {
+                ctx.strokeRect(-e.radius, -e.radius, e.radius*2, e.radius*2);
+                ctx.rotate(-e.rot * 2);
+                ctx.strokeRect(-e.radius*0.6, -e.radius*0.6, e.radius*1.2, e.radius*1.2);
+            } else if (e.type === 'scout') {
+                ctx.beginPath();
+                for(let i=0; i<3; i++) {
+                    const a = (i * Math.PI * 2) / 3;
+                    ctx.lineTo(Math.cos(a)*e.radius, Math.sin(a)*e.radius);
+                }
+                ctx.closePath(); ctx.stroke();
+            } else {
+                ctx.beginPath(); ctx.arc(0, 0, e.radius, 0, Math.PI*2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(0, 0, e.radius*0.5, 0, Math.PI*2); ctx.stroke();
+            }
+            ctx.restore();
+        });
+
+        if (state.active) drawPlayer();
+
+        entities.particles.forEach(p => {
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+        
+        if (state.chromatic > 1) {
+            ctx.globalCompositeOperation = 'screen';
+            ctx.fillStyle = `rgba(255,0,0,${state.chromatic/35})`;
+            ctx.fillRect(state.chromatic, 0, canvas.width, canvas.height);
+            ctx.fillStyle = `rgba(0,255,255,${state.chromatic/35})`;
+            ctx.fillRect(-state.chromatic, 0, canvas.width, canvas.height);
+            ctx.globalCompositeOperation = 'source-over';
+        }
+        
+        ctx.restore();
+    }
+
+    function drawPlayer() {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.tilt * 0.22);
+        
+        // Boost Effect
+        if (player.isBoosting) {
+            // Massive Blue Afterburner
+            const boostLen = 60 + Math.random() * 40;
+            const bGrad = ctx.createLinearGradient(0, 0, 0, boostLen);
+            bGrad.addColorStop(0, '#60a5fa'); // Light blue
+            bGrad.addColorStop(0.5, '#3b82f6'); // Blue
+            bGrad.addColorStop(1, 'transparent');
+            ctx.fillStyle = bGrad;
+            ctx.beginPath();
+            ctx.moveTo(-15, 5); ctx.lineTo(0, boostLen); ctx.lineTo(15, 5);
+            ctx.fill();
+            
+            // Shockwave rings
+            ctx.strokeStyle = `rgba(255, 255, 255, ${Math.random() * 0.5})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(0, 10, 20 + Math.random() * 5, 0, Math.PI*2);
+            ctx.stroke();
+        }
+
+        // Standard Thruster
+        const thrusterY = 18 + Math.random() * 25;
+        const grad = ctx.createLinearGradient(0, 0, 0, thrusterY);
+        grad.addColorStop(0, player.isBoosting ? '#fff' : '#3b82f6');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(-10, 5); ctx.lineTo(0, thrusterY + state.warp * 60); ctx.lineTo(10, 5);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 3.5;
+        ctx.shadowBlur = 12; ctx.shadowColor = '#3b82f6';
+        ctx.beginPath();
+        ctx.moveTo(0, -28);
+        ctx.lineTo(-22, 18); ctx.lineTo(0, 6); ctx.lineTo(22, 18);
+        ctx.closePath();
+        ctx.stroke();
+        
+        ctx.fillStyle = player.isBoosting ? '#facc15' : '#3b82f6'; // Cockpit turns yellow on boost
+        ctx.beginPath(); ctx.arc(0, -3, 7, 0, Math.PI*2); ctx.fill();
+        
+        ctx.restore();
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    init();
+</script>
+</body>
+</html>
