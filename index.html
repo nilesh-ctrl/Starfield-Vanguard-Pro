@@ -217,7 +217,7 @@
         </div>
 
         <button id="start-btn" class="btn-launch">ENGAGE</button>
-<p class="mt-4 text-[9px] opacity-40 uppercase tracking-widest">Audio: Original Procedural Synthwave</p>
+        <p class="mt-4 text-[9px] opacity-40 uppercase tracking-widest">Audio: Original Procedural Synthwave</p>
     </div>
 </div>
 
@@ -290,15 +290,24 @@
         'C3': 130.81, 'Bb2': 116.54, 'Ab2': 103.83, 'Eb3': 155.56, 'F3': 174.61
     };
 
-        const melodySequence = [
-    'E5','D5','E5','G5',
-    'E5','D5','B4','D5',
-    'E5','D5','E5','G5',
-    'A5','G5','E5','D5'
-];
+    // FIX 1: bassSequence was missing — defined here
+    const bassSequence = [
+        'C3', 'C3', 'Bb2', 'Bb2',
+        'Ab2', 'Ab2', 'Eb3', 'Eb3'
+    ];
+
+    const melodySequence = [
+        'E5','D5','E5','G5',
+        'E5','D5','B4','D5',
+        'E5','D5','E5','G5',
+        'A5','G5','E5','D5'
+    ];
+
     function initAudio() {
         if (state.audioStarted) return;
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // FIX 2: resume() in case browser starts context in suspended state
+        audioCtx.resume();
         masterGain = audioCtx.createGain();
         masterGain.connect(audioCtx.destination);
         masterGain.gain.value = 0.35;
@@ -380,7 +389,7 @@
         
         const handleEnd = () => {
             player.isTouch = false;
-            player.isBoosting = false; // Stop boost on release
+            player.isBoosting = false;
         };
         window.addEventListener('mouseup', handleEnd);
         window.addEventListener('touchend', handleEnd);
@@ -461,10 +470,10 @@
         if (player.isBoosting && player.nitro > 0) {
             player.nitro -= 0.8;
             state.warp = Math.min(state.warp + 0.1, 1.5);
-            triggerEffect(2, 2); // Constant rumble
+            triggerEffect(2, 2);
             if (player.nitro <= 0) player.isBoosting = false;
         } else {
-            player.nitro = Math.min(100, player.nitro + 0.2); // Regen
+            player.nitro = Math.min(100, player.nitro + 0.2);
             state.warp *= 0.95;
         }
 
@@ -486,7 +495,7 @@
         checkCollisions();
         
         if (player.health <= 0) endGame();
-        if (state.frameCount % 5 === 0) updateUI(); // Throttle UI updates slightly
+        if (state.frameCount % 5 === 0) updateUI();
     }
 
     function showDifficultyWarning() {
@@ -501,7 +510,6 @@
 
     function fireWeapon() {
         const count = Math.min(player.weaponLvl, 10);
-        // Boost dramatically increases fire rate
         player.cooldown = player.isBoosting ? 3 : 6;
         
         const spread = count > 1 ? 0.45 : 0;
@@ -528,11 +536,7 @@
         const speedBase = type === 'scout' ? 5.5 : (type === 'tank' ? 1.4 : 2.8);
         const hpBase = type === 'tank' ? 15 : (type === 'scout' ? 1 : 3);
 
-        // AGGRESSIVE SCALING LOGIC
-        // HP grows with a multiplier now, making late-game enemies much tougher
         const hpScaled = Math.floor(hpBase * (0.7 + state.difficulty * 0.4) + (state.difficulty * 2));
-        
-        // Speed grows faster to close the gap
         const speedScaled = speedBase * (0.6 + state.difficulty * 0.35);
 
         entities.enemies.push({
@@ -568,7 +572,7 @@
 
         entities.xpOrbs.forEach((orb, i) => {
             const d = Math.hypot(player.x - orb.x, player.y - orb.y);
-            const suction = player.isBoosting ? 0.3 : 0.18; // Stronger magnet during boost
+            const suction = player.isBoosting ? 0.3 : 0.18;
             if (d < 350) { 
                 orb.x += (player.x - orb.x) * suction;
                 orb.y += (player.y - orb.y) * suction;
@@ -586,11 +590,10 @@
         entities.enemies.forEach((e, ei) => {
             const d = Math.hypot(player.x - e.x, player.y - e.y);
             if (d < player.radius + e.radius) {
-                // Boost Ramming: Take less damage, deal massive damage
                 if (player.isBoosting) {
-                     e.hp -= 20; // Massive damage to enemy
-                     player.health -= 5; // Reduced recoil damage
-                     createExplosion(e.x, e.y, '#facc15', 10, 10, 0.05); // Impact spark
+                     e.hp -= 20;
+                     player.health -= 5;
+                     createExplosion(e.x, e.y, '#facc15', 10, 10, 0.05);
                 } else {
                     player.health -= 25; 
                     triggerEffect(20, 30);
@@ -599,7 +602,7 @@
                 if (e.hp <= 0) {
                      destroyEnemy(e, ei, true);
                 } else if (!player.isBoosting) {
-                     destroyEnemy(e, ei, false); // Standard crash destroys enemy immediately if not boosting
+                     destroyEnemy(e, ei, false);
                 }
                 updateUI();
                 if (state.audioStarted && state.musicEnabled) playTone(110, audioCtx.currentTime, 0.2, 'sawtooth', 0.2);
@@ -636,7 +639,7 @@
             player.weaponLvl++;
             state.warp = 1;
             player.health = Math.min(100, player.health + 20);
-            player.nitro = 100; // Refill nitro on level up
+            player.nitro = 100;
             triggerEffect(15, 10);
             if (state.audioStarted && state.musicEnabled) playTone(notes['C5'], audioCtx.currentTime, 0.3, 'sine', 0.15);
         }
@@ -705,7 +708,6 @@
         ctx.shadowBlur = 0;
 
         entities.bullets.forEach(b => {
-            // Hotter bullets during boost
             const color = player.isBoosting ? '#fbbf24' : '#fff';
             const height = player.isBoosting ? 45 : 35;
             
@@ -768,20 +770,17 @@
         ctx.translate(player.x, player.y);
         ctx.rotate(player.tilt * 0.22);
         
-        // Boost Effect
         if (player.isBoosting) {
-            // Massive Blue Afterburner
             const boostLen = 60 + Math.random() * 40;
             const bGrad = ctx.createLinearGradient(0, 0, 0, boostLen);
-            bGrad.addColorStop(0, '#60a5fa'); // Light blue
-            bGrad.addColorStop(0.5, '#3b82f6'); // Blue
+            bGrad.addColorStop(0, '#60a5fa');
+            bGrad.addColorStop(0.5, '#3b82f6');
             bGrad.addColorStop(1, 'transparent');
             ctx.fillStyle = bGrad;
             ctx.beginPath();
             ctx.moveTo(-15, 5); ctx.lineTo(0, boostLen); ctx.lineTo(15, 5);
             ctx.fill();
             
-            // Shockwave rings
             ctx.strokeStyle = `rgba(255, 255, 255, ${Math.random() * 0.5})`;
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -789,7 +788,6 @@
             ctx.stroke();
         }
 
-        // Standard Thruster
         const thrusterY = 18 + Math.random() * 25;
         const grad = ctx.createLinearGradient(0, 0, 0, thrusterY);
         grad.addColorStop(0, player.isBoosting ? '#fff' : '#3b82f6');
@@ -808,7 +806,7 @@
         ctx.closePath();
         ctx.stroke();
         
-        ctx.fillStyle = player.isBoosting ? '#facc15' : '#3b82f6'; // Cockpit turns yellow on boost
+        ctx.fillStyle = player.isBoosting ? '#facc15' : '#3b82f6';
         ctx.beginPath(); ctx.arc(0, -3, 7, 0, Math.PI*2); ctx.fill();
         
         ctx.restore();
